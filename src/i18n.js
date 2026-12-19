@@ -2,6 +2,9 @@
 (() => {
   const languages = {zh: 'zh-CN', en: 'en', ja: 'ja', vi: 'vi', tr: 'tr'};
   const translations = {
+    "服装图用途": ["Garment reference role","衣装画像の用途","Vai trò ảnh trang phục","Giysi görselinin amacı"],
+    "面料特写": ["Fabric detail","生地の拡大","Cận cảnh chất liệu","Kumaş detayı"],
+    "工艺特写": ["Construction detail","縫製の拡大","Chi tiết may","Dikiş detayı"],
     "命令面板（⌘K / Ctrl+K）": ["Command palette (⌘K / Ctrl+K)","コマンドパレット（⌘K / Ctrl+K）","Bảng lệnh (⌘K / Ctrl+K)","Komut paleti (⌘K / Ctrl+K)"],
     "打开命令面板": ["Open command palette","コマンドパレットを開く","Mở bảng lệnh","Komut paletini aç"],
     "命令面板": ["Command palette","コマンドパレット","Bảng lệnh","Komut paleti"],

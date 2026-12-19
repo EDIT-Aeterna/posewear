@@ -298,6 +298,15 @@
     return prefix + details.join(en ? '; ' : '；') + (en ? '. ' : '。') + guides.join(en ? ' ' : '');
   }
 
+  const garmentViews = new Map([
+    ['', ['自动', 'auto']],
+    ['front', ['正面', 'front view']],
+    ['back', ['背面', 'back view']],
+    ['side', ['侧面', 'side view']],
+    ['fabric', ['面料特写', 'fabric detail']],
+    ['detail', ['工艺特写', 'construction detail']],
+  ]);
+
   function compose(poseSet, state = W) {
     const en = state.pl === 'en';
     const P = state.persons.length;
@@ -330,6 +339,11 @@
     const exprItem = E ? A.ITEMS[state.exprs[0].k] : null;
     const rP = rangeLabel(P);
     const rG = rangeLabel(G);
+    const views = state.garments.flatMap((ref, i) => {
+      if (ref.kind !== 'file' || !ref.view || !garmentViews.has(ref.view)) return [];
+      const [zh, english] = garmentViews.get(ref.view);
+      return [en ? `image ${P + i + 1} — ${english}` : `第 ${P + i + 1} 张为${zh}`];
+    });
     const poseNumbers = new Map(ps.map(ref => [ref, rangeLabel(1)]));
     const rE = rangeLabel(E);
 
@@ -371,7 +385,7 @@
     if (en) {
       lines.push(
         P
-          ? `Fashion ${tryon ? 'virtual try-on' : 'image generation'} using reference images. ${rP} ${P > 1 ? 'show' : 'shows'} the person (same individual)${G ? `; ${rG} ${G > 1 ? 'show' : 'shows'} the outfit${G > 1 ? ' pieces (top and bottom)' : ''} on an invisible mannequin` : ''}.`
+          ? `Fashion ${tryon ? 'virtual try-on' : 'image generation'} using reference images. ${rP} ${P > 1 ? 'show' : 'shows'} the person (same individual)${G ? `; ${rG} ${G > 1 ? 'show' : 'shows'} the outfit${G > 1 && !views.length ? ' pieces (top and bottom)' : ''} on an invisible mannequin` : ''}.`
           : `Fashion image generation from reference images.${G ? ` ${rG} ${G > 1 ? 'show' : 'shows'} the outfit on an invisible mannequin.` : ''}`
       );
       lines.push(
@@ -398,7 +412,7 @@
     } else {
       lines.push(
         P
-          ? `时尚${tryon ? '虚拟试穿' : '生图'}，使用参考图。${rP}是人物照片（同一人）${G ? `；${rG}是放在隐形人台上的服装${G > 1 ? '（上装与下装）' : ''}` : ''}。`
+          ? `时尚${tryon ? '虚拟试穿' : '生图'}，使用参考图。${rP}是人物照片（同一人）${G ? `；${rG}是放在隐形人台上的服装${G > 1 && !views.length ? '（上装与下装）' : ''}` : ''}。`
           : `根据参考图进行时尚生图。${G ? `${rG}是放在隐形人台上的服装。` : ''}`
       );
       lines.push(
@@ -422,6 +436,11 @@
       lines.push(`画面：${keepBackground ? '保留原照片的背景与光线；' : ''}${style[3]}。${G ? '衣物垂坠自然，褶皱阴影真实。' : ''}高细节。不要文字、水印或边框。`);
       if (extra) lines.push('补充：' + extra);
       if (neg) lines.push('避免：' + neg);
+    }
+    if (views.length) {
+      lines.push(en
+        ? `Garment references: ${views.join('; ')}. Treat alternate views and close-ups of the same garment as one item.`
+        : `服装参考：${views.join('，')}。同一件服装的不同视角与特写只还原为一件。`);
     }
     return lines.join('\n');
   }
@@ -540,10 +559,13 @@
     const name = it ? A.title(it) : ref.name || '自定义图片';
     const angle = it?.angles?.[ref.ai ?? it.ai];
     const sub = it ? `<span>${boardLabels[type]}</span> · ${esc(it.no || it.id)}` : '本地上传';
+    const role = slot === 'costume' && ref.kind === 'file'
+      ? `<select data-garment-view="${index}" aria-label="服装图用途">${[...garmentViews].map(([value, [label]]) => `<option value="${value}" ${value === ref.view ? 'selected' : ''}>${label}</option>`).join('')}</select>`
+      : '';
     const views = angle
       ? `<select data-ang="${index}" data-slot="${slot}" aria-label="角度">${it.angles.map((a, i) => `<option value="${i}" ${a === angle ? 'selected' : ''}>${esc(a.zh)}</option>`).join('')}</select>`
       : '';
-    return `<div class="pick ${slot}" data-type="${type}"><img src="${esc(thumbnail(ref, it))}" alt=""${it?.ref ? ` referrerpolicy="${esc(it.ref)}"` : ''}><div><b>${esc(name)}</b><small>${sub}</small></div>${views}<button type="button" class="rmx" data-rm="${slot}" data-i="${index}" aria-label="移除" title="移除">×</button></div>`;
+    return `<div class="pick ${slot}" data-type="${type}"><img src="${esc(thumbnail(ref, it))}" alt=""${it?.ref ? ` referrerpolicy="${esc(it.ref)}"` : ''}><div><b>${esc(name)}</b><small>${sub}</small></div>${role}${views}<button type="button" class="rmx" data-rm="${slot}" data-i="${index}" aria-label="移除" title="移除">×</button></div>`;
   }
 
   function renderHairScene() {
@@ -1195,6 +1217,15 @@
   });
 
   $('#studio').addEventListener('change', e => {
+    const view = e.target.closest('[data-garment-view]');
+    if (view) {
+      const garment = W.garments[Number(view.dataset.garmentView)];
+      if (garment?.kind === 'file' && garmentViews.has(view.value)) {
+        garment.view = view.value;
+        reprompt();
+      }
+      return;
+    }
     const sel = e.target.closest('[data-ang]');
     if (sel) {
       const slot = sel.dataset.slot;
@@ -2199,7 +2230,7 @@
     const ref = item => ({ k: item.k, ai: item.ai });
     return {
       persons: batch.persons.map((p, i) => ({ k: p.k, w: p.w, h: p.h, ...(i ? { blob: imgs[i] } : {}) })),
-      garments: batch.garments.map(g => (g.kind === 'file' ? { name: g.name, blob: g.blob } : ref(g))),
+      garments: batch.garments.map(g => (g.kind === 'file' ? { name: g.name, blob: g.blob, view: g.view } : ref(g))),
       poses: job.set.map(p => (p.kind === 'file' ? { kind: 'file', type: 'pose', name: p.name, blob: p.blob } : ref(p))),
       exprs: batch.exprs.map(ref),
       extraRefs: batch.extraRefs.map(x => (x.kind === 'file' ? { kind: 'file', type: x.type, name: x.name, blob: x.blob } : ref(x))),
@@ -2880,7 +2911,7 @@
     const groups = groupLibraryRefs(savedRefs);
     W.garments = garments.flatMap(g =>
       g.blob
-        ? [fileItem(g.blob, g.name)]
+        ? [{ ...fileItem(g.blob, g.name), view: g.view }]
         : A.ITEMS[g.k] && A.studioSlot(A.ITEMS[g.k].type) === 'garment'
           ? [libItem(g)]
           : []

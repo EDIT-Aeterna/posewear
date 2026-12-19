@@ -8,6 +8,7 @@ const offlineSuites = [
   'build-post-regressions.mjs',
   'creative-update-regressions.js',
   'gallery-regressions.js',
+  'garment-view-regressions.js',
   'image-queue-regressions.js',
   'locale-regressions.js',
   'local-engine-regressions.mjs',
